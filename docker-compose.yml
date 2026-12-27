@@ -1,0 +1,91 @@
+# Local development stack for the Next CRM project.
+#
+#   docker compose build          # build backend + frontend images
+#   docker compose up             # api :8000 · web :5173 · redis
+#   docker compose up --build     # rebuild and run
+#   docker compose logs -f api    # follow backend logs
+#
+# Backend: FastAPI api-gateway (uvicorn --reload, source bind-mounted from ./backend).
+# Frontend: Vite dev server (source bind-mounted from ./frontend, node_modules
+#           kept in a named volume so the host Windows binaries never leak in).
+#
+# The backend reads .env.<APP_ENVIRONMENT> from the REPOSITORY ROOT, so the
+# container gets backend/env.development mounted as /app/.env.development
+# (project root inside the image is /app — see backend/libs/common/config.py).
+
+name: next-crm
+
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: next-crm/backend:dev
+    container_name: next-api
+    # Dev server with hot reload; the image CMD is the Railway/production one.
+    command: uvicorn backend.api_gateway.src.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/backend
+    env_file:
+      - ./backend/env.development
+    environment:
+      APP_ENVIRONMENT: development
+      APP_DEBUG: "true"
+      PORT: "8000"
+      PYTHONPATH: /app
+      PYTHONUNBUFFERED: "1"
+      # Force polling so edits on the Windows bind mount are picked up reliably.
+      WATCHFILES_FORCE_POLLING: "true"
+      # Container Redis service; the config loader preserves infra REDIS_* vars
+      # when the dev env file is loaded with override=True.
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      # RedisConfig.redis_url prefers REDIS_URL over host/port, so this must be
+      # pinned to the container service or a URL left in env.development wins
+      # and pub/sub, cache and rate limiting all fail together.
+      REDIS_URL: redis://redis:6379/0
+      # Plain TCP inside the compose network; TLS is for the Upstash endpoint.
+      REDIS_SSL: "false"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app/backend
+      - ./backend/env.development:/app/.env.development:ro
+      - ./backend/logs:/app/backend/logs
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      # Dockerfile is the production nginx image (Railway); the dev server lives
+      # in Dockerfile.dev so a compose run keeps hot reload.
+      dockerfile: Dockerfile.dev
+    image: next-crm/frontend:dev
+    container_name: next-web
+    environment:
+      CHOKIDAR_USEPOLLING: "1"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      # Reuse the node_modules installed in the image instead of the host folder.
+      - fe_node_modules:/app/node_modules
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: next-redis
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  fe_node_modules:

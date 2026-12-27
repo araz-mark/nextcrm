@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/nextcrm-favicon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" sizes="any" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#FFD400" />
+    <meta name="description" content="Next CRM — manage your team and customers from one workspace." />
+    <title>Next CRM</title>
+    <script>
+      // Apply the stored appearance before React mounts so dark mode never flashes light.
+      try {
+        const stored = JSON.parse(localStorage.getItem('next-ui') || '{}')
+        if (stored.state?.themeMode === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+        }
+      } catch {
+        // Unreadable storage falls back to the light theme.
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.env
+.env.*
+# Live credentials — Railway injects them as variables at runtime; compose
+# supplies them via env_file + bind mount. Never bake them into the image.
+env.development
+env.production
+env.template
+.git
+.gitignore
+*.log
+logs/
+media/
+.pytest_cache/
+.coverage
+htmlcov/
+.cursor/
+infra/
+tests/
+*.md
+# Legacy Hajj & Umrah / solar-CRM code — never shipped in the image.
+_archive/
+
