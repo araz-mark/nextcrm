@@ -3,11 +3,13 @@ import type { ReactNode } from 'react'
 import {
   ApartmentOutlined,
   BankOutlined,
+  BarChartOutlined,
   ContactsOutlined,
   DashboardOutlined,
   FileTextOutlined,
   InboxOutlined,
   SettingOutlined,
+  ShareAltOutlined,
   UserOutlined,
 } from '@ant-design/icons'
 import { brand } from '@/theme/brand'
@@ -38,10 +40,24 @@ export const navigation: NavItem[] = [
     icon: createElement(ContactsOutlined),
   },
   {
+    // Deep lead reporting is admin-only, matching the backend guard.
+    key: 'analytics',
+    label: 'Analytics',
+    path: '/analytics',
+    icon: createElement(BarChartOutlined),
+    roles: ['admin'],
+  },
+  {
     key: 'inbox',
     label: 'Inbox',
     path: '/inbox',
     icon: createElement(InboxOutlined),
+  },
+  {
+    key: 'event-sharing',
+    label: 'Event Sharing',
+    path: '/event-sharing',
+    icon: createElement(ShareAltOutlined),
   },
   {
     key: 'settings',

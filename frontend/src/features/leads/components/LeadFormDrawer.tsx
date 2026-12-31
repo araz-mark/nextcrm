@@ -119,12 +119,7 @@ export function LeadFormDrawer({ open, mode, leadId = null, onClose }: LeadFormD
     return null
   }
   return (
-    <LeadEditor
-      key={`${mode}-${leadId ?? 'new'}`}
-      mode={mode}
-      leadId={leadId}
-      onClose={onClose}
-    />
+    <LeadEditor key={`${mode}-${leadId ?? 'new'}`} mode={mode} leadId={leadId} onClose={onClose} />
   )
 }
 
@@ -214,10 +209,7 @@ function LeadEditor({ mode, leadId, onClose }: LeadEditorProps) {
     setLocalEvents((previous) => sortEventsNewestFirst([event, ...previous]))
   }
 
-  const handleValuesChange = (
-    changed: Partial<LeadGeneralValues>,
-    all: LeadGeneralValues,
-  ) => {
+  const handleValuesChange = (changed: Partial<LeadGeneralValues>, all: LeadGeneralValues) => {
     setDirty(true)
     if (changed.ownerId !== undefined) {
       const ownerId = all.ownerId
@@ -280,9 +272,7 @@ function LeadEditor({ mode, leadId, onClose }: LeadEditorProps) {
     }
     const now = new Date().toISOString()
     setNotes((previous) =>
-      previous.map((note) =>
-        note.id === id ? { ...note, body: trimmed, updatedAt: now } : note,
-      ),
+      previous.map((note) => (note.id === id ? { ...note, body: trimmed, updatedAt: now } : note)),
     )
     appendLocalEvent(
       createLeadEvent({
@@ -446,7 +436,12 @@ function LeadEditor({ mode, leadId, onClose }: LeadEditorProps) {
                 {
                   key: 'conversations',
                   label: 'Conversations',
-                  children: <LeadConversationsTab leadId={activeLeadId} />,
+                  children: (
+                    <LeadConversationsTab
+                      leadId={activeLeadId}
+                      leadName={detail?.name ?? displayName}
+                    />
+                  ),
                 },
               ]
             : []),
@@ -523,12 +518,7 @@ function LeadEditor({ mode, leadId, onClose }: LeadEditorProps) {
             <Button onClick={handleReset} disabled={!dirty || saving || !ready}>
               Reset
             </Button>
-            <Button
-              type="primary"
-              loading={saving}
-              disabled={!ready}
-              onClick={() => form.submit()}
-            >
+            <Button type="primary" loading={saving} disabled={!ready} onClick={() => form.submit()}>
               {isEdit ? 'Save changes' : 'Create lead'}
             </Button>
           </Flex>

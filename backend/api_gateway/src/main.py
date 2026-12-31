@@ -358,12 +358,14 @@ async def api_status():
         "status": "operational",
         "services": {
             "tenants": "operational",
+            "tenant_profile": "operational",
             "users": "operational",
             "stages": "operational",
             "sources": "operational",
             "tags": "operational",
             "catalog": "operational",
             "leads": "operational",
+            "analytics": "operational",
             "integrations": "operational",
             "inbox": "operational",
         }
@@ -385,11 +387,13 @@ from backend.api_gateway.src.routes.health import router as health_router
 from backend.api_gateway.src.routes.auth import router as auth_router
 from backend.api_gateway.src.routes.users import router as users_router
 from backend.api_gateway.src.routes.tenants import router as tenants_router
+from backend.api_gateway.src.routes.tenant_profile import router as tenant_profile_router
 from backend.api_gateway.src.routes.stages import router as stages_router
 from backend.api_gateway.src.routes.sources import router as sources_router
 from backend.api_gateway.src.routes.tags import router as tags_router
 from backend.api_gateway.src.routes.catalog import router as catalog_router
 from backend.api_gateway.src.routes.leads import router as leads_router
+from backend.api_gateway.src.routes.analytics import router as analytics_router
 from backend.api_gateway.src.routes.integrations import (
     facebook_router,
     router as integrations_router,
@@ -401,19 +405,21 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(tenants_router)
+app.include_router(tenant_profile_router)
 app.include_router(stages_router)
 app.include_router(sources_router)
 app.include_router(tags_router)
 app.include_router(catalog_router)
 app.include_router(leads_router)
+app.include_router(analytics_router)
 app.include_router(integrations_router)
 app.include_router(facebook_router)
 app.include_router(webhooks_router)
 app.include_router(inbox_router)
 
 logger.info(
-    "Mounted routers: health, auth, users, tenants, stages, sources, tags, "
-    "catalog, leads, integrations, webhooks, inbox"
+    "Mounted routers: health, auth, users, tenants, tenant_profile, stages, "
+    "sources, tags, catalog, leads, analytics, integrations, webhooks, inbox"
 )
 
 

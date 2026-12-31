@@ -3,8 +3,10 @@ import { ProtectedRoute } from '@/app/router/ProtectedRoute'
 import { ResultPage } from '@/components/feedback/ResultPage'
 import { homePath } from '@/config/navigation'
 import { accountsRoutes } from '@/features/accounts/routes'
+import { analyticsRoutes } from '@/features/analytics/routes'
 import { authRoutes } from '@/features/auth/routes'
 import { dashboardRoutes } from '@/features/dashboard/routes'
+import { eventSharingRoutes } from '@/features/event-sharing/routes'
 import { inboxRoutes } from '@/features/inbox/routes'
 import { invoicesRoutes } from '@/features/invoices/routes'
 import { leadsRoutes } from '@/features/leads/routes'
@@ -28,7 +30,9 @@ export const router = createBrowserRouter([
           { index: true, element: <Navigate to={homePath} replace /> },
           ...dashboardRoutes,
           ...leadsRoutes,
+          ...analyticsRoutes,
           ...inboxRoutes,
+          ...eventSharingRoutes,
           ...settingsRoutes,
           ...invoicesRoutes,
           ...accountsRoutes,

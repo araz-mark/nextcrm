@@ -24,6 +24,10 @@ export const endpoints = {
     detail: (id: string) => `/tenants/${id}`,
     update: (id: string) => `/tenants/${id}`,
   },
+  companyProfile: {
+    get: '/tenants/me/profile',
+    update: '/tenants/me/profile',
+  },
   users: {
     list: '/users',
     create: '/users',
@@ -68,6 +72,10 @@ export const endpoints = {
     remove: (id: string) => `/leads/${id}`,
     events: (id: string) => `/leads/${id}/events`,
     assignees: '/leads/assignees',
+    dashboard: '/leads/dashboard',
+  },
+  analytics: {
+    leads: '/analytics/leads',
   },
   integrations: {
     elevenlabs: {

@@ -5,6 +5,7 @@ member of a tenant; deleting a lead is restricted to tenant admins. Every
 validation and persistence rule lives in ``LeadService``.
 """
 
+from datetime import datetime
 from typing import Any, Dict, Optional
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from backend.libs.common.logging import get_logger
 from backend.services.leads.src.api.schemas import (
     CreateLeadRequest,
     DeleteLeadResponse,
+    LeadDashboardResponse,
     LeadFormOptionsResponse,
     LeadPriorityLiteral,
     LeadResponse,
@@ -25,6 +27,9 @@ from backend.services.leads.src.api.schemas import (
     ListLeadEventsResponse,
     ListLeadsResponse,
     UpdateLeadRequest,
+)
+from backend.services.leads.src.services.dashboard_service import (
+    get_lead_dashboard_service,
 )
 from backend.services.leads.src.services.lead_service import get_lead_service
 
@@ -105,6 +110,39 @@ async def list_lead_assignees(
     """Active tenant members who can own a lead (available to every member)."""
     items = await get_lead_service().list_assignees(tenant_id=_tenant_id(current_user))
     return ListLeadAssigneesResponse(items=items)
+
+
+@router.get(
+    "/dashboard",
+    response_model=LeadDashboardResponse,
+    summary="Lead dashboard metrics",
+)
+async def get_lead_dashboard(
+    start_at: Optional[datetime] = Query(
+        None, alias="from", description="Window start (ISO 8601); defaults to month start"
+    ),
+    end_at: Optional[datetime] = Query(
+        None, alias="to", description="Window end (ISO 8601); defaults to now"
+    ),
+    tz_offset_minutes: int = Query(
+        0,
+        ge=-840,
+        le=840,
+        description="Client UTC offset in minutes used to align trend buckets",
+    ),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> LeadDashboardResponse:
+    """KPI cards, trend series and open-lead funnel for the caller's tenant.
+
+    Available to every authenticated tenant member, not just admins.
+    """
+    result = await get_lead_dashboard_service().get_dashboard(
+        tenant_id=_tenant_id(current_user),
+        start_at=start_at,
+        end_at=end_at,
+        tz_offset_minutes=tz_offset_minutes,
+    )
+    return LeadDashboardResponse(**result)
 
 
 @router.post(

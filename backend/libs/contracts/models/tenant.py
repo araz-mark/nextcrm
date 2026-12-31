@@ -16,6 +16,7 @@ from sqlalchemy import (
     Enum,
     Index,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -27,6 +28,13 @@ from backend.libs.contracts.models.base import BaseModel
 TENANT_PUBLIC_COLUMNS = (
     "id, name, email, phone, industry, subscription_type, subscription_plan, "
     "status, subscription_started_at, subscription_expires_at, created_at, updated_at"
+)
+
+# Self-service company profile (Settings -> Company Profile and invoice header).
+TENANT_PROFILE_COLUMNS = (
+    "id, name, email, phone, industry, legal_name, address, website, "
+    "default_currency, logo_url, terms_and_conditions, subscription_type, "
+    "subscription_plan, status, created_at, updated_at"
 )
 
 
@@ -69,6 +77,28 @@ def serialize_tenant(row: Mapping[str, Any]) -> Dict[str, Any]:
         "status": str(row["status"]),
         "subscription_started_at": row["subscription_started_at"],
         "subscription_expires_at": row["subscription_expires_at"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def serialize_tenant_profile(row: Mapping[str, Any]) -> Dict[str, Any]:
+    """Map a ``tenants`` row to the company-profile API shape."""
+    return {
+        "id": str(row["id"]),
+        "name": row["name"],
+        "email": row["email"],
+        "phone": row["phone"],
+        "industry": row["industry"],
+        "legal_name": row["legal_name"],
+        "address": row["address"],
+        "website": row["website"],
+        "default_currency": str(row["default_currency"]).strip(),
+        "logo_url": row["logo_url"],
+        "terms_and_conditions": row["terms_and_conditions"],
+        "subscription_type": str(row["subscription_type"]),
+        "subscription_plan": str(row["subscription_plan"]),
+        "status": str(row["status"]),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -123,6 +153,12 @@ class Tenant(BaseModel):
         nullable=False,
         server_default=text("'PKR'"),
     )
+    # Company identity printed on invoices and proposals (mirrors 0016).
+    legal_name = Column(String(255), nullable=True)
+    address = Column(String(512), nullable=True)
+    website = Column(String(2048), nullable=True)
+    logo_url = Column(Text, nullable=True)
+    terms_and_conditions = Column(Text, nullable=True)
 
     __table_args__ = (
         # Tenants are stored lower-cased by the service; uniqueness is enforced

@@ -344,3 +344,48 @@ class DeleteLeadResponse(BaseModel):
 
     message: str
     lead_id: str
+
+
+LeadDashboardGranularityLiteral = Literal["hour", "day", "week", "month"]
+
+
+class LeadDashboardKpiResponse(BaseModel):
+    """One headline card: the value in the window plus its previous-window change."""
+
+    id: str = Field(..., description="leads | active | sales | lost")
+    label: str
+    value: int
+    previous_value: Optional[int] = None
+    delta: Optional[float] = Field(
+        None, description="Percent change vs the previous window; null without a baseline"
+    )
+    hint: str
+
+
+class LeadDashboardTrendPointResponse(BaseModel):
+    """One zero-filled bucket of the leads created vs sales and lost series."""
+
+    period_start: datetime
+    leads: int
+    sales: int
+    lost: int
+
+
+class LeadDashboardFunnelRowResponse(BaseModel):
+    """One stage row of the open-lead funnel (or the Unassigned bucket)."""
+
+    key: str
+    name: str
+    count: int
+    percent: float = Field(..., description="Share of all open leads, 0..100")
+
+
+class LeadDashboardResponse(BaseModel):
+    """Everything the dashboard screen renders, from one read."""
+
+    start_at: datetime
+    end_at: datetime
+    granularity: LeadDashboardGranularityLiteral
+    kpis: List[LeadDashboardKpiResponse] = Field(default_factory=list)
+    trend: List[LeadDashboardTrendPointResponse] = Field(default_factory=list)
+    funnel: List[LeadDashboardFunnelRowResponse] = Field(default_factory=list)

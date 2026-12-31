@@ -45,10 +45,8 @@ import { formatDateTime } from '@/lib/utils/format'
 type Columns<T> = NonNullable<TableProps<T>['columns']>
 
 function buildWebhookUrl(webhookPath: string): string {
-  const base = env.apiBaseUrl.replace(/\/+$/, '')
-  const root = base.replace(/\/api(\/v1)?$/i, '')
   const path = webhookPath.startsWith('/') ? webhookPath : `/${webhookPath}`
-  return root ? `${root}${path}` : path
+  return `${env.webhookBaseUrl}${path}`
 }
 
 /**

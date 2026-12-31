@@ -11,6 +11,8 @@ import {
 } from '@/features/leads/api'
 import type { CreateLeadInput, LeadListParams, UpdateLeadInput } from '@/features/leads/types'
 import { inboxKeys } from '@/features/inbox/hooks'
+import { analyticsKeys } from '@/features/analytics/hooks'
+import { dashboardKeys } from '@/features/dashboard/hooks'
 
 export const leadKeys = {
   all: ['leads'] as const,
@@ -79,7 +81,12 @@ export function useCreateLead() {
 
   return useMutation({
     mutationFn: (input: CreateLeadInput) => createLead(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: leadKeys.all }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: leadKeys.all })
+      // KPI cards, trend and funnel all read the leads table.
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+      void queryClient.invalidateQueries({ queryKey: analyticsKeys.all })
+    },
   })
 }
 
@@ -92,6 +99,8 @@ export function useUpdateLead() {
       void queryClient.invalidateQueries({ queryKey: leadKeys.all })
       // Inbox rows embed the lead name/phone, so keep them in sync with edits.
       void queryClient.invalidateQueries({ queryKey: inboxKeys.all })
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+      void queryClient.invalidateQueries({ queryKey: analyticsKeys.all })
     },
   })
 }
@@ -101,6 +110,10 @@ export function useDeleteLead() {
 
   return useMutation({
     mutationFn: (id: string) => deleteLead(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: leadKeys.all }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: leadKeys.all })
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+      void queryClient.invalidateQueries({ queryKey: analyticsKeys.all })
+    },
   })
 }

@@ -1,7 +1,8 @@
-import { ArrowLeftOutlined, UserOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons'
 import { Alert, Avatar, Button, Flex, Spin, Tag, Tooltip, Typography, theme } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { WhatsAppCallDialer } from '@/features/calls/components/WhatsAppCallDialer'
 import { ChannelTag } from '@/features/inbox/components/ChannelTag'
 import { ConversationRecordingBar } from '@/features/inbox/components/ConversationRecordingBar'
 import { MessageBubble } from '@/features/inbox/components/MessageBubble'
@@ -18,6 +19,15 @@ interface ChatThreadProps {
   onRetry?: () => void
   syncingRecording?: boolean
   onSyncRecording?: () => void
+}
+
+function resolveCallPhone(conversation: InboxConversation): string | null {
+  const direct = conversation.contactPhone?.trim()
+  if (direct) {
+    return direct
+  }
+  const handle = conversation.contactHandle?.trim() ?? ''
+  return /^\+?[\d\s()-]{7,}$/.test(handle) ? handle : null
 }
 
 /**
@@ -37,6 +47,8 @@ export function ChatThread({
   const messagesContainerRef = useRef<HTMLDivElement | null>(null)
   // Conversation whose linked lead drawer is open; ties the drawer to this thread.
   const [leadDrawerConversationId, setLeadDrawerConversationId] = useState<string | null>(null)
+  // Conversation whose preview WhatsApp dialer is open.
+  const [dialerConversationId, setDialerConversationId] = useState<string | null>(null)
   const conversationId = conversation?.id ?? null
   const messageCount = conversation?.messages.length ?? 0
 
@@ -75,10 +87,12 @@ export function ChatThread({
   const showMessages = conversation.messages.length > 0
   const leadId = conversation.leadId ?? null
   const leadDrawerOpen = Boolean(leadId) && leadDrawerConversationId === conversation.id
+  const callPhone = resolveCallPhone(conversation)
+  const dialerOpen = Boolean(callPhone) && dialerConversationId === conversation.id
   // Text-only chats get a silent stub recording; keep it out of voice-note bubbles.
   const playableRecordingUrl = isEmptyRecordingSize(conversation.audioSizeBytes)
     ? null
-    : conversation.recordingUrl ?? null
+    : (conversation.recordingUrl ?? null)
 
   return (
     <>
@@ -128,6 +142,17 @@ export function ChatThread({
               </Button>
             </Tooltip>
           ) : null}
+          <Tooltip title={callPhone ? 'Call via WhatsApp' : 'No phone number on file'}>
+            <Button
+              size="small"
+              icon={<PhoneOutlined />}
+              disabled={!callPhone}
+              onClick={() => setDialerConversationId(conversation.id)}
+              aria-label={`Call ${conversation.contactName} via WhatsApp`}
+            >
+              Call
+            </Button>
+          </Tooltip>
           <Tag
             style={{
               marginInlineEnd: 0,
@@ -206,6 +231,13 @@ export function ChatThread({
         mode="edit"
         leadId={leadId}
         onClose={() => setLeadDrawerConversationId(null)}
+      />
+
+      <WhatsAppCallDialer
+        open={dialerOpen}
+        contactName={conversation.contactName}
+        phone={callPhone}
+        onClose={() => setDialerConversationId(null)}
       />
     </>
   )
