@@ -8,6 +8,8 @@ import type {
   LeadCatalogItemOption,
   LeadDetail,
   LeadDetailCatalogItemRef,
+  LeadDocument,
+  LeadDocumentType,
   LeadEvent,
   LeadEventListResult,
   LeadEventSource,
@@ -187,6 +189,33 @@ interface WireLeadEventPage {
     pageSize?: unknown
     totalItems?: unknown
   }
+}
+
+interface WireLeadDocument {
+  id: string
+  leadId: string
+  documentType: string
+  title?: string | null
+  fileName: string
+  storagePath: string
+  mimeType?: string | null
+  sizeBytes?: number | null
+  uploadedBy?: string | null
+  uploadedByName?: string | null
+  invoiceId?: string | null
+  createdAt: string
+  updatedAt?: string | null
+}
+
+interface WireLeadDocumentList {
+  items?: WireLeadDocument[]
+}
+
+interface WireLeadDocumentLink {
+  url: string
+  expiresIn: number
+  fileName: string
+  mimeType?: string | null
 }
 
 // ---------------------------------------------------------------------------
@@ -442,6 +471,99 @@ export async function listLeadEvents(
     items: (page.items ?? []).map(toLeadEvent),
     total: toInt(page.meta?.totalItems, 0),
   }
+}
+
+// ---------------------------------------------------------------------------
+// Documents
+// ---------------------------------------------------------------------------
+
+const LEAD_DOCUMENT_TYPES: LeadDocumentType[] = [
+  'document',
+  'invoice',
+  'quotation',
+  'contract',
+  'receipt',
+  'other',
+]
+
+function asLeadDocumentType(value: unknown): LeadDocumentType {
+  return LEAD_DOCUMENT_TYPES.includes(value as LeadDocumentType)
+    ? (value as LeadDocumentType)
+    : 'document'
+}
+
+function toLeadDocument(wire: WireLeadDocument): LeadDocument {
+  return {
+    id: wire.id,
+    leadId: wire.leadId,
+    documentType: asLeadDocumentType(wire.documentType),
+    title: toOptionalText(wire.title),
+    fileName: wire.fileName,
+    storagePath: wire.storagePath,
+    mimeType: toOptionalText(wire.mimeType),
+    sizeBytes: toNumber(wire.sizeBytes),
+    uploadedById: wire.uploadedBy ?? null,
+    uploadedByName: toOptionalText(wire.uploadedByName),
+    invoiceId: wire.invoiceId ?? null,
+    createdAt: wire.createdAt,
+    updatedAt: wire.updatedAt ?? wire.createdAt,
+  }
+}
+
+/** Newest-first documents attached to one lead. */
+export async function listLeadDocuments(leadId: string): Promise<LeadDocument[]> {
+  const response = await http.get<WireLeadDocumentList>(endpoints.leads.documents(leadId))
+  return (response.items ?? []).map(toLeadDocument)
+}
+
+export interface UploadLeadDocumentInput {
+  leadId: string
+  file: File
+  documentType?: LeadDocumentType
+  title?: string
+  /** Pass the invoice id so regenerated invoice PDFs replace the prior copy. */
+  invoiceId?: string | null
+}
+
+/** Uploads a file to the private bucket; returns its stored metadata. */
+export async function uploadLeadDocument(input: UploadLeadDocumentInput): Promise<LeadDocument> {
+  const formData = new FormData()
+  formData.append('file', input.file, input.file.name)
+  formData.append('document_type', input.documentType ?? 'document')
+  if (input.title) {
+    formData.append('title', input.title)
+  }
+  if (input.invoiceId) {
+    formData.append('invoice_id', input.invoiceId)
+  }
+  const created = await http.upload<WireLeadDocument>(
+    endpoints.leads.documents(input.leadId),
+    formData,
+  )
+  return toLeadDocument(created)
+}
+
+export async function deleteLeadDocument(leadId: string, documentId: string): Promise<void> {
+  await http.delete<{ message: string; documentId: string }>(
+    endpoints.leads.document(leadId, documentId),
+  )
+}
+
+export interface LeadDocumentLink {
+  url: string
+  expiresIn: number
+  fileName: string
+}
+
+/** Short-lived signed URL for sharing or opening a stored document. */
+export async function getLeadDocumentLink(
+  leadId: string,
+  documentId: string,
+): Promise<LeadDocumentLink> {
+  const link = await http.get<WireLeadDocumentLink>(
+    endpoints.leads.documentLink(leadId, documentId),
+  )
+  return { url: link.url, expiresIn: toInt(link.expiresIn, 3600), fileName: link.fileName }
 }
 
 // ---------------------------------------------------------------------------

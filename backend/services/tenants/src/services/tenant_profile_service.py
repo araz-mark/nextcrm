@@ -7,9 +7,11 @@ routers stay thin.
 """
 
 from typing import Any, Dict, Mapping, Optional
+from uuid import uuid4
 
 from psycopg import errors as psycopg_errors
 
+from backend.libs.common.config import get_config
 from backend.libs.common.exceptions import (
     BusinessLogicException,
     ErrorCode,
@@ -22,10 +24,14 @@ from backend.libs.contracts.models.tenant import (
     serialize_tenant_profile,
 )
 from backend.libs.db.connection import get_db_connection, with_connection_retry
+from backend.services.tenants.src.adapters.supabase_storage import (
+    build_storage_adapter,
+)
 
 logger = get_logger(__name__)
 
 _ALLOWED_CURRENCIES = frozenset({"PKR", "USD", "GBP", "SAR", "AED"})
+_LOGO_KEY_PREFIX = "tenants"
 
 # Nullable text columns saved from the company profile form.
 _OPTIONAL_TEXT_FIELDS = (
@@ -47,8 +53,31 @@ def _clean_optional(value: Optional[str]) -> Optional[str]:
     return cleaned or None
 
 
+def _detect_image_mime(extension: str, data: bytes) -> Optional[str]:
+    if extension in ("jpg", "jpeg"):
+        return "image/jpeg" if data.startswith(b"\xff\xd8\xff") else None
+    if extension == "png":
+        return "image/png" if data.startswith(b"\x89PNG\r\n\x1a\n") else None
+    if extension == "gif":
+        return "image/gif" if data.startswith((b"GIF87a", b"GIF89a")) else None
+    if extension == "webp":
+        if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            return "image/webp"
+        return None
+    return None
+
+
 class TenantProfileService:
     """Read and update the company profile stored on the tenant row."""
+
+    def __init__(self) -> None:
+        self._storage = None
+
+    @property
+    def storage(self):
+        if self._storage is None:
+            self._storage = build_storage_adapter()
+        return self._storage
 
     async def get_company_profile(self, tenant_id: str) -> Dict[str, Any]:
         """Return the tenant's company profile."""
@@ -113,6 +142,16 @@ class TenantProfileService:
             async with get_db_connection() as conn:
                 async with conn.cursor() as cur:
                     await cur.execute(
+                        "SELECT logo_url FROM tenants WHERE id = %s FOR UPDATE",
+                        (tenant_id,),
+                    )
+                    current = await cur.fetchone()
+                    if current is None:
+                        raise BusinessLogicException(
+                            "Tenant not found", error_code=ErrorCode.RESOURCE_NOT_FOUND
+                        )
+                    previous_logo = current["logo_url"]
+                    await cur.execute(
                         f"UPDATE tenants SET {', '.join(fields)} WHERE id = %s "
                         f"RETURNING {TENANT_PROFILE_COLUMNS}",
                         tuple(values) + (tenant_id,),
@@ -130,8 +169,101 @@ class TenantProfileService:
                 "Tenant not found", error_code=ErrorCode.RESOURCE_NOT_FOUND
             )
 
+        if "logo_url" in changes and previous_logo != row["logo_url"]:
+            await self._delete_stored_logo(previous_logo, tenant_id)
+
         logger.info("Tenant company profile updated: tenant_id=%s", tenant_id)
         return serialize_tenant_profile(row)
+
+    async def upload_company_logo(
+        self,
+        tenant_id: str,
+        *,
+        filename: Optional[str],
+        content_type: Optional[str],
+        data: bytes,
+    ) -> Dict[str, Any]:
+        """Validate a logo image, store it and save its URL on the tenant row."""
+        if not data:
+            raise ValidationException("Logo file is empty")
+        cfg = get_config()
+        allowed = cfg.media.get_allowed_extensions_list()
+        ext = ""
+        if filename and "." in filename:
+            ext = filename.rsplit(".", 1)[-1].strip().lower()
+        if ext not in allowed:
+            raise ValidationException(
+                f"Unsupported image type; allowed: {', '.join(allowed)}"
+            )
+        if len(data) > cfg.media.get_max_file_size_bytes():
+            raise ValidationException(
+                f"Logo exceeds the {cfg.media.max_file_size} MB limit"
+            )
+        detected_mime = _detect_image_mime(ext, data)
+        if detected_mime is None:
+            raise ValidationException(
+                "File content does not match the declared image type"
+            )
+        declared = (content_type or "").split(";")[0].strip().lower()
+        if declared and declared not in (detected_mime, "application/octet-stream"):
+            raise ValidationException(
+                "File content does not match the declared content type"
+            )
+
+        path = f"{_LOGO_KEY_PREFIX}/{tenant_id}/logo/{uuid4().hex}.{ext}"
+        url = await self.storage.upload(path, data, detected_mime)
+
+        try:
+            async with get_db_connection() as conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        "SELECT logo_url FROM tenants WHERE id = %s FOR UPDATE",
+                        (tenant_id,),
+                    )
+                    current = await cur.fetchone()
+                    if current is None:
+                        raise BusinessLogicException(
+                            "Tenant not found", error_code=ErrorCode.RESOURCE_NOT_FOUND
+                        )
+                    previous_logo = current["logo_url"]
+                    await cur.execute(
+                        f"UPDATE tenants SET logo_url = %s WHERE id = %s "
+                        f"RETURNING {TENANT_PROFILE_COLUMNS}",
+                        (url, tenant_id),
+                    )
+                    row = await cur.fetchone()
+                await conn.commit()
+        except Exception:
+            await self._delete_stored_logo(url, tenant_id)
+            raise
+
+        if not row:
+            raise BusinessLogicException(
+                "Tenant not found", error_code=ErrorCode.RESOURCE_NOT_FOUND
+            )
+
+        if previous_logo and previous_logo != row["logo_url"]:
+            await self._delete_stored_logo(previous_logo, tenant_id)
+
+        logger.info("Tenant company logo uploaded: tenant_id=%s", tenant_id)
+        return serialize_tenant_profile(row)
+
+    async def _delete_stored_logo(
+        self, value: Optional[str], tenant_id: str
+    ) -> None:
+        """Best-effort cleanup of a logo object this service stored for the tenant."""
+        if not value:
+            return
+        try:
+            path = self.storage.object_path_from_url(value)
+            prefix = f"{_LOGO_KEY_PREFIX}/{tenant_id}/logo/"
+            if not path or not path.startswith(prefix):
+                return
+            await self.storage.delete(path)
+        except Exception as exc:  # noqa: BLE001 - cleanup must never fail the request
+            logger.warning(
+                "Tenant logo cleanup failed: tenant_id=%s error=%s", tenant_id, exc
+            )
 
 
 _tenant_profile_service: Optional[TenantProfileService] = None

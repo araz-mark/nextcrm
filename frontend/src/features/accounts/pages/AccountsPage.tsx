@@ -1,10 +1,13 @@
-import { ComingSoon } from '@/components/feedback/ComingSoon'
+import { AccountsPanel } from '@/features/accounts/components/AccountsPanel'
 import { PageContainer } from '@/layouts/AppLayout/PageContainer'
 
 export default function AccountsPage() {
   return (
-    <PageContainer title="Accounts" subtitle="Manage organisations and their contacts.">
-      <ComingSoon description="Accounts are coming soon." />
+    <PageContainer
+      title="Accounts"
+      subtitle="Ledgers, receivables, payables, money accounts and financial statements."
+    >
+      <AccountsPanel />
     </PageContainer>
   )
 }

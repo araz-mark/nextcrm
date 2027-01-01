@@ -1,0 +1,471 @@
+/* Dark invoice "paper" rendered inside the InvoiceDrawer.
+   Ant Design tokens come from the nested dark ConfigProvider in the drawer;
+   this file only carries the document layout and subtle editable-field skin. */
+
+.invoice-drawer-root .ant-drawer-content-wrapper {
+  max-width: 100vw;
+}
+
+.invoice-paper {
+  --paper-bg: #141310;
+  --paper-elevated: #1e1c18;
+  --paper-border: #35322a;
+  --paper-border-soft: #26241d;
+  --paper-text: #f2f4f7;
+  --paper-muted: #98a2b3;
+  --paper-accent: #ffd400;
+  --paper-error: #f04438;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 28px 28px 32px;
+  background: var(--paper-bg);
+  color: var(--paper-text);
+  font-family:
+    'Inter Variable',
+    Inter,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+/* --- Header: company identity + INVOICE title ----------------------------- */
+
+.invoice-paper__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--paper-border);
+}
+
+.invoice-paper__company {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.invoice-paper__logo {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  object-fit: contain;
+  padding: 6px;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.invoice-paper__logo-fallback {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--paper-accent);
+  color: #0d0d0d;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.invoice-paper__company-name {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.invoice-paper__company-lines {
+  margin-top: 4px;
+  color: var(--paper-muted);
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.invoice-paper__title-block {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.invoice-paper__title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1;
+}
+
+.invoice-paper__number {
+  margin-top: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--paper-accent);
+}
+
+/* --- Shared labels and editable fields ------------------------------------ */
+
+.invoice-paper__label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--paper-muted);
+}
+
+.invoice-paper .invoice-paper__field {
+  margin-left: -8px;
+  padding: 4px 8px;
+  border: none;
+  outline: none;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--paper-text);
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+/* Ant Design v6 keeps some inner borders even with variant="borderless";
+   flatten inputs and number fields so only the hover/focus skin shows. */
+.invoice-paper .invoice-paper__field.ant-input,
+.invoice-paper .invoice-paper__field.ant-input-number,
+.invoice-paper .invoice-paper__field.ant-input-number-input {
+  border: none;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.invoice-paper .invoice-paper__field:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.invoice-paper .invoice-paper__field:focus,
+.invoice-paper .invoice-paper__field:focus-within {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 212, 0, 0.55);
+}
+
+.invoice-paper textarea.invoice-paper__field {
+  resize: none;
+}
+
+.invoice-paper__error {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--paper-error);
+}
+
+/* --- Billed to + invoice meta --------------------------------------------- */
+
+.invoice-paper__parties {
+  display: flex;
+  justify-content: space-between;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.invoice-paper__billed-to {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.invoice-paper__customer-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.invoice-paper__customer-fields .invoice-paper__field {
+  font-size: 12.5px;
+  color: var(--paper-muted);
+}
+
+.invoice-paper__customer-fields .invoice-paper__customer-name {
+  margin-bottom: 2px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--paper-text);
+}
+
+.invoice-paper__meta {
+  flex: 0 0 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.invoice-paper__meta-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+}
+
+.invoice-paper__meta-label {
+  font-size: 12px;
+  color: var(--paper-muted);
+}
+
+.invoice-paper__meta-value {
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.invoice-paper__meta-value--number {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  color: var(--paper-accent);
+}
+
+.invoice-paper__meta .ant-picker,
+.invoice-paper__meta .ant-select {
+  width: 100%;
+}
+
+.invoice-paper__meta .ant-picker-input > input {
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.invoice-paper__meta .ant-picker,
+.invoice-paper__meta .ant-select .ant-select-selector {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.invoice-paper__meta .ant-select-selection-item {
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* --- Line items ----------------------------------------------------------- */
+
+.invoice-paper__items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.invoice-paper__items-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.invoice-paper__items-head .invoice-paper__label {
+  margin-bottom: 0;
+}
+
+.invoice-paper__picker {
+  width: 320px;
+  max-width: 100%;
+}
+
+.invoice-paper__table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--paper-border-soft);
+  border-radius: 12px;
+  background: var(--paper-elevated);
+}
+
+.invoice-paper__table {
+  min-width: 600px;
+}
+
+.invoice-paper__grid {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 88px 128px 122px 34px;
+  align-items: center;
+  column-gap: 6px;
+  padding: 0 12px;
+}
+
+.invoice-paper__grid--head {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--paper-muted);
+}
+
+.invoice-paper__grid--head .align-end {
+  text-align: right;
+}
+
+.invoice-paper__row {
+  padding-top: 7px;
+  padding-bottom: 7px;
+  border-top: 1px solid var(--paper-border-soft);
+  transition: background 0.15s ease;
+}
+
+.invoice-paper__row:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.invoice-paper__index {
+  font-size: 12px;
+  color: var(--paper-muted);
+}
+
+.invoice-paper__row .ant-input,
+.invoice-paper__row .ant-input-number {
+  width: 100%;
+  color: var(--paper-text);
+}
+
+.invoice-paper__row .ant-input-number-input {
+  padding-right: 4px;
+  text-align: right;
+}
+
+.invoice-paper__row .ant-input-number-input,
+.invoice-paper__totals .ant-input-number-input {
+  font-variant-numeric: tabular-nums;
+}
+
+.invoice-paper__amount {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.invoice-paper__remove {
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+}
+
+.invoice-paper__row:hover .invoice-paper__remove,
+.invoice-paper__remove:focus-visible {
+  opacity: 1;
+}
+
+.invoice-paper__empty {
+  padding: 26px 16px;
+  border: 1px dashed var(--paper-border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.015);
+  color: var(--paper-muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* --- Totals --------------------------------------------------------------- */
+
+.invoice-paper__totals {
+  align-self: flex-end;
+  width: min(400px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.invoice-paper__total-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 132px;
+  align-items: center;
+  column-gap: 10px;
+  font-size: 13px;
+  color: var(--paper-muted);
+}
+
+.invoice-paper__total-row--plain {
+  grid-template-columns: minmax(0, 1fr) 132px;
+}
+
+.invoice-paper__total-row .ant-input-number {
+  width: 100%;
+  color: var(--paper-text);
+}
+
+.invoice-paper__total-value {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--paper-text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.invoice-paper__grand-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--paper-border);
+}
+
+.invoice-paper__grand-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--paper-muted);
+}
+
+.invoice-paper__grand-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--paper-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Notes + footer ------------------------------------------------------- */
+
+.invoice-paper__notes {
+  padding-top: 20px;
+  border-top: 1px solid var(--paper-border);
+}
+
+.invoice-paper__notes .invoice-paper__field {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--paper-muted);
+}
+
+.invoice-paper__thanks {
+  padding-top: 4px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--paper-muted);
+}
+
+@media (max-width: 720px) {
+  .invoice-paper {
+    padding: 20px 16px 24px;
+    gap: 20px;
+  }
+
+  .invoice-paper__header {
+    flex-wrap: wrap;
+  }
+
+  .invoice-paper__meta {
+    flex: 1 1 100%;
+  }
+}

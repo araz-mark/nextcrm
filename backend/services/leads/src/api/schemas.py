@@ -16,6 +16,9 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 LeadPriorityLiteral = Literal["low", "medium", "high"]
 LeadStatusLiteral = Literal["open", "closed"]
 LeadEventSourceLiteral = Literal["crm", "whatsapp", "api", "system", "import"]
+LeadDocumentTypeLiteral = Literal[
+    "document", "invoice", "quotation", "contract", "receipt", "other"
+]
 
 
 class AttributionInput(BaseModel):
@@ -344,6 +347,46 @@ class DeleteLeadResponse(BaseModel):
 
     message: str
     lead_id: str
+
+
+class LeadDocumentResponse(BaseModel):
+    """One ``lead_documents`` row (metadata of a stored file)."""
+
+    id: UUID
+    lead_id: UUID
+    document_type: LeadDocumentTypeLiteral
+    title: Optional[str] = None
+    file_name: str
+    storage_path: str
+    mime_type: Optional[str] = None
+    size_bytes: Optional[int] = None
+    uploaded_by: Optional[UUID] = None
+    uploaded_by_name: Optional[str] = None
+    invoice_id: Optional[UUID] = None
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+
+class ListLeadDocumentsResponse(BaseModel):
+    """Newest-first documents attached to one lead."""
+
+    items: List[LeadDocumentResponse] = Field(default_factory=list)
+
+
+class DeleteLeadDocumentResponse(BaseModel):
+    """Result of deleting a lead document."""
+
+    message: str
+    document_id: str
+
+
+class LeadDocumentLinkResponse(BaseModel):
+    """Short-lived signed URL for sharing or opening a document."""
+
+    url: str
+    expires_in: int
+    file_name: str
+    mime_type: Optional[str] = None
 
 
 LeadDashboardGranularityLiteral = Literal["hour", "day", "week", "month"]

@@ -99,7 +99,12 @@ export const MOCK_TAGS: LeadTagOption[] = [
 
 export const MOCK_ASSIGNEES: LeadAssigneeOption[] = [
   { id: 'user_1', name: 'Sana Malik', email: 'sana.malik@sialaccountants.com', role: 'admin' },
-  { id: 'user_2', name: 'Ahmed Farooq', email: 'ahmed.farooq@sialaccountants.com', role: 'manager' },
+  {
+    id: 'user_2',
+    name: 'Ahmed Farooq',
+    email: 'ahmed.farooq@sialaccountants.com',
+    role: 'manager',
+  },
   { id: 'user_3', name: 'Ayesha Khan', email: 'ayesha.khan@sialaccountants.com', role: 'user' },
   { id: 'user_4', name: 'Bilal Ahmed', email: 'bilal.ahmed@sialaccountants.com', role: 'user' },
   { id: 'user_6', name: 'Fatima Noor', email: 'fatima.noor@sialaccountants.com', role: 'user' },
@@ -237,9 +242,7 @@ export function mockTagById(id: string | null | undefined): LeadTagOption | unde
   return MOCK_TAGS.find((tag) => tag.id === id)
 }
 
-export function mockAssigneeById(
-  id: string | null | undefined,
-): LeadAssigneeOption | undefined {
+export function mockAssigneeById(id: string | null | undefined): LeadAssigneeOption | undefined {
   return MOCK_ASSIGNEES.find((assignee) => assignee.id === id)
 }
 
@@ -293,8 +296,7 @@ export function mockSeedFromLead(lead: Lead): LeadFormSeed {
     .map(
       (tag) =>
         MOCK_TAGS.find(
-          (entry) =>
-            entry.id === tag.id || entry.name.toLowerCase() === tag.name.toLowerCase(),
+          (entry) => entry.id === tag.id || entry.name.toLowerCase() === tag.name.toLowerCase(),
         )?.id,
     )
     .filter((id): id is string => Boolean(id))
@@ -302,7 +304,9 @@ export function mockSeedFromLead(lead: Lead): LeadFormSeed {
     (entry) =>
       entry.id === lead.assignedTo ||
       (legacyAssignee ? entry.email === legacyAssignee.email : false) ||
-      (legacyAssignee?.name ? entry.name.toLowerCase() === legacyAssignee.name.toLowerCase() : false),
+      (legacyAssignee?.name
+        ? entry.name.toLowerCase() === legacyAssignee.name.toLowerCase()
+        : false),
   )
   const followers = owner
     ? MOCK_ASSIGNEES.filter((entry) => entry.id !== owner.id)
@@ -413,6 +417,7 @@ function buildMockDocuments(leadId: string): LeadDocument[] {
       sizeBytes: 1228800,
       uploadedById: 'user_3',
       uploadedByName: 'Ayesha Khan',
+      invoiceId: null,
       createdAt: docOne,
       updatedAt: docOne,
     },
@@ -427,6 +432,7 @@ function buildMockDocuments(leadId: string): LeadDocument[] {
       sizeBytes: 188743,
       uploadedById: 'user_1',
       uploadedByName: 'Sana Malik',
+      invoiceId: null,
       createdAt: docTwo,
       updatedAt: docTwo,
     },
@@ -441,6 +447,7 @@ function buildMockDocuments(leadId: string): LeadDocument[] {
       sizeBytes: 251658,
       uploadedById: 'user_1',
       uploadedByName: 'Sana Malik',
+      invoiceId: null,
       createdAt: docThree,
       updatedAt: docThree,
     },

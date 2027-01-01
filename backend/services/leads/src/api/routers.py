@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any, Dict, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi import status as http_status
 
 from backend.libs.auth.permissions import UserRole, get_current_user, require_role
@@ -17,19 +17,27 @@ from backend.libs.common.exceptions import AuthorizationException, ErrorCode
 from backend.libs.common.logging import get_logger
 from backend.services.leads.src.api.schemas import (
     CreateLeadRequest,
+    DeleteLeadDocumentResponse,
     DeleteLeadResponse,
     LeadDashboardResponse,
+    LeadDocumentLinkResponse,
+    LeadDocumentResponse,
+    LeadDocumentTypeLiteral,
     LeadFormOptionsResponse,
     LeadPriorityLiteral,
     LeadResponse,
     LeadStatusLiteral,
     ListLeadAssigneesResponse,
+    ListLeadDocumentsResponse,
     ListLeadEventsResponse,
     ListLeadsResponse,
     UpdateLeadRequest,
 )
 from backend.services.leads.src.services.dashboard_service import (
     get_lead_dashboard_service,
+)
+from backend.services.leads.src.services.document_service import (
+    get_document_service,
 )
 from backend.services.leads.src.services.lead_service import get_lead_service
 
@@ -230,3 +238,96 @@ async def list_lead_events(
         page_size=page_size,
     )
     return ListLeadEventsResponse(**result)
+
+
+@router.get(
+    "/{lead_id}/documents",
+    response_model=ListLeadDocumentsResponse,
+    summary="List a lead's documents",
+)
+async def list_lead_documents(
+    lead_id: UUID,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> ListLeadDocumentsResponse:
+    """Newest-first documents attached to one lead."""
+    result = await get_document_service().list_documents(
+        str(lead_id), tenant_id=_tenant_id(current_user)
+    )
+    return ListLeadDocumentsResponse(**result)
+
+
+@router.post(
+    "/{lead_id}/documents",
+    response_model=LeadDocumentResponse,
+    status_code=http_status.HTTP_201_CREATED,
+    summary="Upload a lead document",
+)
+async def upload_lead_document(
+    lead_id: UUID,
+    file: UploadFile = File(..., description="File to attach to the lead"),
+    document_type: LeadDocumentTypeLiteral = Form("document"),
+    title: Optional[str] = Form(None),
+    invoice_id: Optional[UUID] = Form(
+        None, description="Invoice this PDF belongs to (replaces prior copy)"
+    ),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> LeadDocumentResponse:
+    """Store a document in the private bucket and return its metadata.
+
+    When ``invoice_id`` is provided, any earlier PDF for that invoice on the
+    same lead is replaced instead of adding a duplicate.
+    """
+    data = await file.read()
+    created = await get_document_service().upload_document(
+        str(lead_id),
+        tenant_id=_tenant_id(current_user),
+        actor_id=current_user["user_id"],
+        filename=file.filename,
+        content_type=file.content_type,
+        data=data,
+        document_type=document_type,
+        title=title,
+        invoice_id=str(invoice_id) if invoice_id else None,
+    )
+    return LeadDocumentResponse(**created)
+
+
+@router.delete(
+    "/{lead_id}/documents/{document_id}",
+    response_model=DeleteLeadDocumentResponse,
+    summary="Delete a lead document",
+)
+async def delete_lead_document(
+    lead_id: UUID,
+    document_id: UUID,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> DeleteLeadDocumentResponse:
+    """Remove a document's metadata and best-effort delete its stored file."""
+    result = await get_document_service().delete_document(
+        str(lead_id),
+        str(document_id),
+        tenant_id=_tenant_id(current_user),
+        actor_id=current_user["user_id"],
+    )
+    return DeleteLeadDocumentResponse(**result)
+
+
+@router.get(
+    "/{lead_id}/documents/{document_id}/link",
+    response_model=LeadDocumentLinkResponse,
+    summary="Create a document share link",
+)
+async def get_lead_document_link(
+    lead_id: UUID,
+    document_id: UUID,
+    expires_in: Optional[int] = Query(None, ge=60, le=86400),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> LeadDocumentLinkResponse:
+    """Short-lived signed URL the client can open or share via WhatsApp."""
+    result = await get_document_service().get_document_link(
+        str(lead_id),
+        str(document_id),
+        tenant_id=_tenant_id(current_user),
+        expires_in=expires_in,
+    )
+    return LeadDocumentLinkResponse(**result)

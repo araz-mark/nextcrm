@@ -1,7 +1,8 @@
-import { CloseOutlined } from '@ant-design/icons'
+import { CloseOutlined, FileTextOutlined } from '@ant-design/icons'
 import { Alert, App as AntApp, Button, Drawer, Flex, Form, Spin, Tabs, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
+import { InvoiceDrawer } from '@/features/invoices/components/InvoiceDrawer'
 import { LeadConversationsTab } from '@/features/leads/components/LeadConversationsTab'
 import { LeadDocumentsTab } from '@/features/leads/components/LeadDocumentsTab'
 import { LeadGeneralTab } from '@/features/leads/components/LeadGeneralTab'
@@ -16,15 +17,17 @@ import {
 } from '@/features/leads/helpers'
 import {
   useCreateLead,
+  useDeleteLeadDocument,
   useLeadDetail,
+  useLeadDocuments,
   useLeadEvents,
   useLeadFormOptions,
   useUpdateLead,
+  useUploadLeadDocument,
 } from '@/features/leads/hooks'
 import { createLeadEvent } from '@/features/leads/mock'
 import type {
   CreateLeadInput,
-  LeadDocument,
   LeadDocumentType,
   LeadEvent,
   LeadFormOptions,
@@ -109,10 +112,11 @@ interface LeadFormDrawerProps {
  * Create/edit drawer for a lead.
  *
  * The General tab is backed by the leads service: tenant dropdown options come
- * from `GET /leads/form-options`, edit mode loads `GET /leads/{id}` and
- * History reads `GET /leads/{id}/events`. Save issues `POST /leads` or
- * `PATCH /leads/{id}`. Notes and documents are still session-only placeholders
- * until their endpoints exist.
+ * from `GET /leads/form-options` and edit mode loads `GET /leads/{id}`. Save
+ * issues `POST /leads` or `PATCH /leads/{id}`. History reads
+ * `GET /leads/{id}/events`; the Documents tab lists, uploads and removes files
+ * through `GET/POST/DELETE /leads/{id}/documents`. Notes remain a session-only
+ * placeholder until their endpoints exist.
  */
 export function LeadFormDrawer({ open, mode, leadId = null, onClose }: LeadFormDrawerProps) {
   if (!open) {
@@ -139,11 +143,15 @@ function LeadEditor({ mode, leadId, onClose }: LeadEditorProps) {
   const formOptionsQuery = useLeadFormOptions()
   const detailQuery = useLeadDetail(activeLeadId)
   const eventsQuery = useLeadEvents(activeLeadId)
+  const documentsQuery = useLeadDocuments(activeLeadId)
   const createMutation = useCreateLead()
   const updateMutation = useUpdateLead()
+  const uploadDocumentMutation = useUploadLeadDocument()
+  const deleteDocumentMutation = useDeleteLeadDocument()
 
   const options = formOptionsQuery.data
   const detail = detailQuery.data
+  const documents = documentsQuery.data ?? []
 
   const seed = useMemo<LeadFormSeed | null>(() => {
     if (!activeLeadId) {
@@ -157,8 +165,8 @@ function LeadEditor({ mode, leadId, onClose }: LeadEditorProps) {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [notes, setNotes] = useState<LeadNote[]>([])
-  const [documents, setDocuments] = useState<LeadDocument[]>([])
   const [localEvents, setLocalEvents] = useState<LeadEvent[]>([])
+  const [invoiceOpen, setInvoiceOpen] = useState(false)
 
   const draftLeadId = activeLeadId ?? 'draft'
   const currentUserId = currentUser?.id || 'local'
@@ -229,7 +237,6 @@ function LeadEditor({ mode, leadId, onClose }: LeadEditorProps) {
       }
     }
     setNotes([])
-    setDocuments([])
     setLocalEvents([])
     setDirty(false)
   }
@@ -307,57 +314,34 @@ function LeadEditor({ mode, leadId, onClose }: LeadEditorProps) {
     setDirty(true)
   }
 
-  const handleUploadDocument = (file: File, documentType: LeadDocumentType) => {
-    const now = new Date().toISOString()
-    const title = file.name.replace(/\.[^.]+$/, '') || file.name
-    const document: LeadDocument = {
-      id: nextLocalId('doc'),
-      leadId: draftLeadId,
-      documentType,
-      title,
-      fileName: file.name,
-      storagePath: `local/leads/${draftLeadId}/${file.name}`,
-      mimeType: file.type || null,
-      sizeBytes: file.size > 0 ? file.size : null,
-      uploadedById: currentUserId,
-      uploadedByName: currentUserName,
-      createdAt: now,
-      updatedAt: now,
+  const handleUploadDocument = async (file: File, documentType: LeadDocumentType) => {
+    if (!activeLeadId) {
+      message.warning('Save this lead before uploading documents')
+      return
     }
-    setDocuments((previous) => [document, ...previous])
-    appendLocalEvent(
-      createLeadEvent({
-        leadId: draftLeadId,
-        eventType: 'document.uploaded',
-        eventSource: 'crm',
-        actorId: currentUserId,
-        actorName: currentUserName,
-        description: `Document uploaded: ${file.name}`,
-        payload: { file_name: file.name, document_type: documentType },
-        occurredAt: now,
-      }),
-    )
-    setDirty(true)
-    message.success(`${file.name} added for this session (not persisted yet)`)
+    try {
+      await uploadDocumentMutation.mutateAsync({
+        leadId: activeLeadId,
+        file,
+        documentType,
+        title: file.name.replace(/\.[^.]+$/, '') || file.name,
+      })
+      message.success(`${file.name} uploaded`)
+    } catch (error) {
+      message.error(getErrorMessage(error))
+    }
   }
 
-  const handleDeleteDocument = (id: string) => {
-    const target = documents.find((document) => document.id === id)
-    const now = new Date().toISOString()
-    setDocuments((previous) => previous.filter((document) => document.id !== id))
-    appendLocalEvent(
-      createLeadEvent({
-        leadId: draftLeadId,
-        eventType: 'document.deleted',
-        eventSource: 'crm',
-        actorId: currentUserId,
-        actorName: currentUserName,
-        description: target ? `Document removed: ${target.fileName}` : 'Document removed',
-        payload: { document_id: id },
-        occurredAt: now,
-      }),
-    )
-    setDirty(true)
+  const handleDeleteDocument = async (id: string) => {
+    if (!activeLeadId) {
+      return
+    }
+    try {
+      await deleteDocumentMutation.mutateAsync({ leadId: activeLeadId, documentId: id })
+      message.success('Document removed')
+    } catch (error) {
+      message.error(getErrorMessage(error))
+    }
   }
 
   const handleFinish = async (values: LeadGeneralValues) => {
@@ -462,9 +446,19 @@ function LeadEditor({ mode, leadId, onClose }: LeadEditorProps) {
             label: documents.length > 0 ? `Documents (${documents.length})` : 'Documents',
             children: (
               <LeadDocumentsTab
+                leadId={activeLeadId}
+                leadName={detail?.name ?? displayName}
+                leadPhone={detail?.phone ?? null}
                 documents={documents}
-                onUpload={handleUploadDocument}
-                onDelete={handleDeleteDocument}
+                loading={Boolean(activeLeadId) && documentsQuery.isLoading}
+                uploading={uploadDocumentMutation.isPending}
+                deletingId={
+                  deleteDocumentMutation.isPending
+                    ? (deleteDocumentMutation.variables?.documentId ?? null)
+                    : null
+                }
+                onUpload={(file, documentType) => void handleUploadDocument(file, documentType)}
+                onDelete={(id) => void handleDeleteDocument(id)}
               />
             ),
           },
@@ -483,85 +477,104 @@ function LeadEditor({ mode, leadId, onClose }: LeadEditorProps) {
       : 'New lead — not saved yet'
 
   return (
-    <Drawer
-      open
-      width={780}
-      destroyOnHidden
-      closable={false}
-      maskClosable={!dirty}
-      onClose={onClose}
-      title={
-        <Flex align="center" gap={10}>
-          <Button
-            type="text"
-            size="small"
-            icon={<CloseOutlined />}
-            onClick={onClose}
-            aria-label="Close lead form"
-          />
-          <Typography.Text strong style={{ fontSize: 18 }}>
-            {displayName}
-          </Typography.Text>
-          {stage ? (
-            <Tag color={stageTagColor(stage.slug)} style={{ marginInlineEnd: 0 }}>
-              {stage.name}
-            </Tag>
-          ) : null}
-        </Flex>
-      }
-      footer={
-        <Flex justify="space-between" align="center" gap={12}>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {footerStatus}
-          </Typography.Text>
-          <Flex gap={8}>
-            <Button onClick={handleReset} disabled={!dirty || saving || !ready}>
-              Reset
-            </Button>
-            <Button type="primary" loading={saving} disabled={!ready} onClick={() => form.submit()}>
-              {isEdit ? 'Save changes' : 'Create lead'}
-            </Button>
+    <>
+      <Drawer
+        open
+        width={780}
+        destroyOnHidden
+        closable={false}
+        maskClosable={!dirty}
+        onClose={onClose}
+        title={
+          <Flex align="center" gap={10}>
+            <Button
+              type="text"
+              size="small"
+              icon={<CloseOutlined />}
+              onClick={onClose}
+              aria-label="Close lead form"
+            />
+            <Typography.Text strong style={{ fontSize: 18 }}>
+              {displayName}
+            </Typography.Text>
+            {stage ? (
+              <Tag color={stageTagColor(stage.slug)} style={{ marginInlineEnd: 0 }}>
+                {stage.name}
+              </Tag>
+            ) : null}
           </Flex>
-        </Flex>
-      }
-    >
-      {detailError ? (
-        <Alert
-          type="error"
-          showIcon
-          message="Could not load this lead"
-          description={detailError}
-          action={
-            <Button size="small" onClick={() => void detailQuery.refetch()}>
-              Retry
-            </Button>
-          }
-        />
-      ) : ready ? (
-        <Form<LeadGeneralValues>
-          form={form}
-          layout="vertical"
-          initialValues={initialValues ?? undefined}
-          onFinish={(values) => void handleFinish(values)}
-          onFinishFailed={() => setActiveTab('general')}
-          onValuesChange={handleValuesChange}
-        >
-          <Tabs
-            activeKey={activeTab}
-            onChange={setActiveTab}
-            items={tabItems}
-            tabBarStyle={{ marginBottom: 16 }}
+        }
+        footer={
+          <Flex justify="space-between" align="center" gap={12}>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {footerStatus}
+            </Typography.Text>
+            <Flex gap={8}>
+              <Button
+                icon={<FileTextOutlined />}
+                onClick={() => setInvoiceOpen(true)}
+                disabled={!activeLeadId || !detail || !ready}
+              >
+                Create invoice
+              </Button>
+              <Button onClick={handleReset} disabled={!dirty || saving || !ready}>
+                Reset
+              </Button>
+              <Button
+                type="primary"
+                loading={saving}
+                disabled={!ready}
+                onClick={() => form.submit()}
+              >
+                {isEdit ? 'Save changes' : 'Create lead'}
+              </Button>
+            </Flex>
+          </Flex>
+        }
+      >
+        {detailError ? (
+          <Alert
+            type="error"
+            showIcon
+            message="Could not load this lead"
+            description={detailError}
+            action={
+              <Button size="small" onClick={() => void detailQuery.refetch()}>
+                Retry
+              </Button>
+            }
           />
-        </Form>
-      ) : detailLoading || !seed ? (
-        <Flex align="center" justify="center" style={{ minHeight: 240 }}>
-          <Spin tip="Loading lead…" />
-        </Flex>
-      ) : (
-        <Flex align="center" justify="center" style={{ minHeight: 240 }}>
-          <Spin />
-        </Flex>
-      )}
-    </Drawer>
+        ) : ready ? (
+          <Form<LeadGeneralValues>
+            form={form}
+            layout="vertical"
+            initialValues={initialValues ?? undefined}
+            onFinish={(values) => void handleFinish(values)}
+            onFinishFailed={() => setActiveTab('general')}
+            onValuesChange={handleValuesChange}
+          >
+            <Tabs
+              activeKey={activeTab}
+              onChange={setActiveTab}
+              items={tabItems}
+              tabBarStyle={{ marginBottom: 16 }}
+            />
+          </Form>
+        ) : detailLoading || !seed ? (
+          <Flex align="center" justify="center" style={{ minHeight: 240 }}>
+            <Spin tip="Loading lead…" />
+          </Flex>
+        ) : (
+          <Flex align="center" justify="center" style={{ minHeight: 240 }}>
+            <Spin />
+          </Flex>
+        )}
+      </Drawer>
+      <InvoiceDrawer
+        open={invoiceOpen}
+        lead={detail ?? null}
+        onClose={() => setInvoiceOpen(false)}
+      />
+    </>
   )
 }

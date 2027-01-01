@@ -1,4 +1,4 @@
-import { PictureOutlined, SaveOutlined } from '@ant-design/icons'
+import { DeleteOutlined, PictureOutlined, SaveOutlined, UploadOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntApp,
@@ -13,9 +13,14 @@ import {
   Spin,
   Tag,
   Typography,
+  Upload,
 } from 'antd'
-import { useEffect } from 'react'
-import { useCompanyProfile, useUpdateCompanyProfile } from '@/features/company-profile/hooks'
+import { useEffect, useState } from 'react'
+import {
+  useCompanyProfile,
+  useUpdateCompanyProfile,
+  useUploadCompanyLogo,
+} from '@/features/company-profile/hooks'
 import type { CompanyCurrency } from '@/features/company-profile/types'
 import { PlanTag } from '@/features/tenants/components/PlanTag'
 import { subscriptionTypeLabels } from '@/features/tenants/planCatalog'
@@ -31,6 +36,10 @@ const CURRENCY_OPTIONS: { value: CompanyCurrency; label: string }[] = [
   { value: 'AED', label: 'AED — UAE Dirham' },
 ]
 
+const LOGO_ACCEPT = '.jpg,.jpeg,.png,.gif,.webp'
+const ALLOWED_LOGO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp']
+const MAX_LOGO_SIZE_BYTES = 10 * 1024 * 1024
+
 interface CompanyProfileFormValues {
   name: string
   legalName?: string
@@ -39,7 +48,6 @@ interface CompanyProfileFormValues {
   website?: string
   address?: string
   defaultCurrency: CompanyCurrency
-  logoUrl?: string
   termsAndConditions?: string
 }
 
@@ -65,9 +73,13 @@ export function CompanyProfilePanel() {
   const [form] = Form.useForm<CompanyProfileFormValues>()
   const profileQuery = useCompanyProfile()
   const updateMutation = useUpdateCompanyProfile()
+  const uploadLogoMutation = useUploadCompanyLogo()
+
+  const [uploadingLogo, setUploadingLogo] = useState(false)
+  const [removingLogo, setRemovingLogo] = useState(false)
 
   const profile = profileQuery.data
-  const logoPreview = (Form.useWatch('logoUrl', form) ?? '').trim()
+  const logoPreview = profile?.logoUrl ?? ''
 
   useEffect(() => {
     if (!profile) {
@@ -81,10 +93,44 @@ export function CompanyProfilePanel() {
       website: profile.website ?? '',
       address: profile.address ?? '',
       defaultCurrency: profile.defaultCurrency,
-      logoUrl: profile.logoUrl ?? '',
       termsAndConditions: profile.termsAndConditions ?? '',
     })
   }, [profile, form])
+
+  const handleLogoUpload = async (file: File) => {
+    const extension = file.name.includes('.')
+      ? (file.name.split('.').pop() ?? '').toLowerCase()
+      : ''
+    if (!ALLOWED_LOGO_EXTENSIONS.includes(extension)) {
+      message.error('Unsupported image type. Use JPG, PNG, GIF or WebP.')
+      return
+    }
+    if (file.size > MAX_LOGO_SIZE_BYTES) {
+      message.error('Logo must be 10 MB or smaller.')
+      return
+    }
+    setUploadingLogo(true)
+    try {
+      await uploadLogoMutation.mutateAsync(file)
+      message.success('Company logo uploaded')
+    } catch (error) {
+      message.error(getErrorMessage(error))
+    } finally {
+      setUploadingLogo(false)
+    }
+  }
+
+  const handleRemoveLogo = async () => {
+    setRemovingLogo(true)
+    try {
+      await updateMutation.mutateAsync({ logoUrl: null })
+      message.success('Company logo removed')
+    } catch (error) {
+      message.error(getErrorMessage(error))
+    } finally {
+      setRemovingLogo(false)
+    }
+  }
 
   const handleFinish = async (values: CompanyProfileFormValues) => {
     try {
@@ -96,7 +142,6 @@ export function CompanyProfilePanel() {
         address: toNullable(values.address),
         website: toNullable(values.website),
         defaultCurrency: values.defaultCurrency,
-        logoUrl: toNullable(values.logoUrl),
         termsAndConditions: toNullable(values.termsAndConditions),
       })
       message.success('Company profile saved')
@@ -166,15 +211,15 @@ export function CompanyProfilePanel() {
             <Col xs={24}>
               <Form.Item
                 label="Company logo"
-                extra="Public image URL (PNG, JPG or SVG). Shown at the top of invoices and proposals."
+                extra="PNG, JPG, GIF or WebP up to 10 MB. Uploaded once and shown on every invoice and proposal."
               >
                 <Flex gap={16} align="center" wrap>
                   <Flex
                     align="center"
                     justify="center"
                     style={{
-                      width: 160,
-                      height: 72,
+                      width: 180,
+                      height: 80,
                       padding: 8,
                       border: '1px solid var(--sial-border)',
                       borderRadius: 8,
@@ -193,17 +238,39 @@ export function CompanyProfilePanel() {
                       <PictureOutlined style={{ fontSize: 24, color: 'var(--sial-text-muted)' }} />
                     )}
                   </Flex>
-                  <Form.Item
-                    name="logoUrl"
-                    noStyle
-                    rules={[{ max: 4096, message: 'Keep the logo URL under 4096 characters' }]}
-                  >
-                    <Input
-                      placeholder="https://example.com/logo.png"
-                      style={{ minWidth: 280, flex: 1 }}
-                      autoComplete="off"
-                    />
-                  </Form.Item>
+                  {canManage ? (
+                    <Flex vertical gap={8} align="flex-start">
+                      <Flex gap={8} wrap>
+                        <Upload
+                          accept={LOGO_ACCEPT}
+                          showUploadList={false}
+                          disabled={uploadingLogo || removingLogo}
+                          beforeUpload={(file) => {
+                            void handleLogoUpload(file)
+                            return false
+                          }}
+                        >
+                          <Button icon={<UploadOutlined />} loading={uploadingLogo}>
+                            {logoPreview ? 'Replace logo' : 'Upload logo'}
+                          </Button>
+                        </Upload>
+                        {logoPreview ? (
+                          <Button
+                            danger
+                            icon={<DeleteOutlined />}
+                            loading={removingLogo}
+                            disabled={uploadingLogo}
+                            onClick={() => void handleRemoveLogo()}
+                          >
+                            Remove
+                          </Button>
+                        ) : null}
+                      </Flex>
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        Changes to the logo are saved immediately.
+                      </Typography.Text>
+                    </Flex>
+                  ) : null}
                 </Flex>
               </Form.Item>
             </Col>

@@ -26,6 +26,16 @@ sys.path.insert(0, parent_path)
 # package catalogue, WhatsApp, chatbot engine) live in
 # backend/_archive/legacy_hajj_umrah_solar/ and are intentionally not registered.
 from backend.libs.contracts.models.base import Base
+from backend.libs.contracts.models.accounting import (  # noqa: F401 — register ORM metadata
+    AccountingContact,
+    AccountingPayment,
+    FinancialAccount,
+    JournalEntry,
+    JournalLine,
+    LedgerAccount,
+    VendorBill,
+    VendorBillItem,
+)
 from backend.libs.contracts.models.catalog import (  # noqa: F401 — register ORM metadata
     CatalogCategory,
     CatalogItem,
@@ -56,6 +66,10 @@ from backend.libs.contracts.models.integration import (  # noqa: F401 — regist
     FacebookWorkspace,
     WebhookEvent,
     WhatsAppOutreach,
+)
+from backend.libs.contracts.models.invoice import (  # noqa: F401 — register ORM metadata
+    Invoice,
+    InvoiceItem,
 )
 from backend.libs.contracts.models.source import LeadSource  # noqa: F401 — register ORM metadata
 from backend.libs.contracts.models.stage import LeadStage  # noqa: F401 — register ORM metadata

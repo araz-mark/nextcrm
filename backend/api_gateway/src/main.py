@@ -365,6 +365,8 @@ async def api_status():
             "tags": "operational",
             "catalog": "operational",
             "leads": "operational",
+            "invoices": "operational",
+            "accounting": "operational",
             "analytics": "operational",
             "integrations": "operational",
             "inbox": "operational",
@@ -393,6 +395,8 @@ from backend.api_gateway.src.routes.sources import router as sources_router
 from backend.api_gateway.src.routes.tags import router as tags_router
 from backend.api_gateway.src.routes.catalog import router as catalog_router
 from backend.api_gateway.src.routes.leads import router as leads_router
+from backend.api_gateway.src.routes.invoices import router as invoices_router
+from backend.api_gateway.src.routes.accounting import router as accounting_router
 from backend.api_gateway.src.routes.analytics import router as analytics_router
 from backend.api_gateway.src.routes.integrations import (
     facebook_router,
@@ -411,6 +415,8 @@ app.include_router(sources_router)
 app.include_router(tags_router)
 app.include_router(catalog_router)
 app.include_router(leads_router)
+app.include_router(invoices_router)
+app.include_router(accounting_router)
 app.include_router(analytics_router)
 app.include_router(integrations_router)
 app.include_router(facebook_router)
@@ -419,7 +425,7 @@ app.include_router(inbox_router)
 
 logger.info(
     "Mounted routers: health, auth, users, tenants, tenant_profile, stages, "
-    "sources, tags, catalog, leads, analytics, integrations, webhooks, inbox"
+    "sources, tags, catalog, leads, invoices, accounting, analytics, integrations, webhooks, inbox"
 )
 
 

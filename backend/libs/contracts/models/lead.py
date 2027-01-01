@@ -566,10 +566,24 @@ class LeadDocument(BaseModel):
         ForeignKey("users.id", name="fk_lead_documents_uploaded_by", ondelete="SET NULL"),
         nullable=True,
     )
+    # Links an auto-saved invoice PDF to its invoice so regenerating replaces it.
+    invoice_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("invoices.id", name="fk_lead_documents_invoice_id", ondelete="SET NULL"),
+        nullable=True,
+    )
 
     __table_args__ = (
         UniqueConstraint(
             "tenant_id", "storage_path", name="uq_lead_documents_tenant_storage_path"
+        ),
+        Index(
+            "uq_lead_documents_lead_invoice",
+            "tenant_id",
+            "lead_id",
+            "invoice_id",
+            unique=True,
+            postgresql_where=text("invoice_id IS NOT NULL"),
         ),
         CheckConstraint(
             "length(btrim(file_name)) > 0",

@@ -69,3 +69,13 @@ export async function updateCompanyProfile(
   const updated = await http.patch<WireCompanyProfile>(endpoints.companyProfile.update, input)
   return toProfile(updated)
 }
+
+export async function uploadCompanyLogo(file: File): Promise<CompanyProfile> {
+  const formData = new FormData()
+  formData.append('file', file)
+  const updated = await http.upload<WireCompanyProfile>(
+    endpoints.companyProfile.uploadLogo,
+    formData,
+  )
+  return toProfile(updated)
+}

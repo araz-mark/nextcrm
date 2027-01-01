@@ -134,12 +134,7 @@ export type LeadActiveStatus = 'open' | 'closed'
 
 /** Mirrors the `leaddocumenttype` enum. */
 export type LeadDocumentType =
-  | 'document'
-  | 'invoice'
-  | 'quotation'
-  | 'contract'
-  | 'receipt'
-  | 'other'
+  'document' | 'invoice' | 'quotation' | 'contract' | 'receipt' | 'other'
 
 /** Mirrors the `leadeventsource` enum. */
 export type LeadEventSource = 'crm' | 'whatsapp' | 'api' | 'system' | 'import'
@@ -259,6 +254,8 @@ export interface LeadDocument {
   sizeBytes: number | null
   uploadedById: string | null
   uploadedByName: string | null
+  /** Set when the document is an auto-saved invoice PDF (one doc per invoice). */
+  invoiceId: string | null
   createdAt: string
   updatedAt: string
 }
